@@ -9,9 +9,12 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;max-
 header{border-bottom:2px solid #222;padding-bottom:12px;margin-bottom:20px}
 h1{font-size:1.6rem;margin:0 0 8px}
 nav a{margin-right:16px}
-.entry{border:1px solid #ddd;border-radius:8px;padding:14px 16px;margin:0 0 14px}
-.entry h2{font-size:1.05rem;margin:0 0 6px}
-.entry p{margin:6px 0}
+.question{border:1px solid #ddd;border-radius:8px;padding:14px 16px;margin:0 0 14px}
+.question p{margin:6px 0}
+.stem{font-weight:700}
+.question ul{margin:6px 0}
+details{margin-top:8px}
+summary{cursor:pointer;font-weight:700}
 .label{font-weight:700}
 #count{color:#555}
 </style>
@@ -24,47 +27,48 @@ nav a{margin-right:16px}
 <a href="https://study.pocketprep.com/quiz/XFDke7XDH9">Pocket Prep review page</a>
 <a href="https://damonigraham427-ship-it.github.io/exams/exams.html">&larr; Exams</a>
 </nav>
-<p id="count">Loading entries&hellip;</p>
+<p id="count">Loading questions&hellip;</p>
 </header>
-<main id="entries"></main>
+<main id="questions"></main>
 <script>
-fetch('data.md').then(function(r){return r.text();}).then(function(text){
-  var lines=text.split(/\r?\n/);
-  var entries=[];
-  lines.forEach(function(line){
-    var m=line.match(/^(\d+)\.\s+(.*)$/)||line.match(/^(\d+)\s*\|\s*Scenario:\s*(.*)$/);
-    if(!m) return;
-    var num=m[1], rest=m[2];
-    var scenario=rest, tests='', correct='', point='';
-    var parts=rest.split(/\s*[\u2014|]\s*Tests:\s*/);
-    if(parts.length>1){
-      scenario=parts[0];
-      var r2=parts[1].split(/\s*[\u2014|]\s*Correct:\s*/);
-      tests=r2[0];
-      if(r2.length>1){
-        var r3=r2[1].split(/\s*[\u2014|]\s*Point:\s*/);
-        correct=r3[0];
-        point=r3[1]||'';
-      }
-    } else {
-      var sp=rest.split(/\s*[\u2014|]\s*Point:\s*/);
-      if(sp.length>1){scenario=sp[0];point=sp[1];}
-    }
-    entries.push({num:num,scenario:scenario,tests:tests,correct:correct,point:point});
-  });
-  function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-  var wrap=document.getElementById('entries');
-  document.getElementById('count').textContent=entries.length+' entries';
-  entries.forEach(function(e){
-    var d=document.createElement('article');
-    d.className='entry';
-    d.innerHTML='<h2>'+e.num+'. Scenario</h2><p>'+esc(e.scenario)+'</p>'+
-      (e.tests?'<p><span class="label">Tests:</span> '+esc(e.tests)+'</p>':'')+
-      (e.correct?'<p><span class="label">Correct:</span> '+esc(e.correct)+'</p>':'')+
-      (e.point?'<p><span class="label">Point:</span> '+esc(e.point)+'</p>':'');
-    wrap.appendChild(d);
-  });
-}).catch(function(){document.getElementById('count').textContent='Could not load data.md';});
+fetch('questions.md').then(function(r){return r.text();}).then(function(text){
+var blocks=text.split(/\r?\n\s*\r?\n/);
+var wrap=document.getElementById('questions');
+var count=0;
+blocks.forEach(function(block){
+var lines=block.split(/\r?\n/).map(function(l){return l.trim();}).filter(function(l){return l;});
+if(!lines.length)return;
+var m=lines[0].match(/^Q(\d+)\.\s+(.*)$/);
+if(!m)return;
+var stem=m[2];
+var choices=[],answer='',point='';
+lines.slice(1).forEach(function(line){
+var c=line.match(/^[A-E]\.\s+(.*)$/);
+if(c){choices.push(line);return;}
+var a=line.match(/^Answer:\s*(.*)$/);
+if(a){answer=a[1];return;}
+var p=line.match(/^Point:\s*(.*)$/);
+if(p){point=p[1];}
+});
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+var d=document.createElement('article');
+d.className='question';
+var html='<p class="stem">Q'+m[1]+'. '+esc(stem)+'</p>';
+if(choices.length){
+html+='<ul>'+choices.map(function(ch){return '<li>'+esc(ch)+'</li>';}).join('')+'</ul>';
+}
+html+='<details><summary>Answer</summary>';
+if(answer){html+='<p><span class="label">Answer:</span> '+esc(answer)+'</p>';}
+if(point){html+='<p><span class="label">Point:</span> '+esc(point)+'</p>';}
+html+='</details>';
+d.innerHTML=html;
+wrap.appendChild(d);
+count++;
+});
+document.getElementById('count').textContent=count+' questions';
+}).catch(function(){
+document.getElementById('count').textContent='Could not load questions.md';
+});
 </script>
 </body>
 </html>
