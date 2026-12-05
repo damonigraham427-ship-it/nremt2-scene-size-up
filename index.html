@@ -98,7 +98,7 @@ if(!mine){return theirs;}
 if(theirs.judged&&!mine.judged){return theirs;}
 return mine;
 }
-document.getElementById('reset-test').addEventListener('click',function(){if(!confirm('Reset this test? All your saved answers for this subject will be cleared.'))return;try{localStorage.setItem(KEY,JSON.stringify({questions:{},scrollY:0}));}catch(e){}var s=document.getElementById('sync-status');if(!s||!/Synced|Saving/.test(s.textContent)){location.reload();return;}var start=Date.now();var t=setInterval(function(){var x=document.getElementById('sync-status');var txt=x?x.textContent:'';if(Date.now()-start>1800&&txt.indexOf('Synced')===0){clearInterval(t);location.reload();}else if(Date.now()-start>12000){clearInterval(t);location.reload();}},250);}); function save(){
+document.getElementById('reset-test').addEventListener('click',function(){if(!confirm('Reset this test? All your saved answers for this subject will be cleared.'))return;try{localStorage.setItem(KEY,JSON.stringify({questions:{},scrollY:0}));}catch(e){}try{state.questions={};state.scrollY=0;}catch(e){}var s=document.getElementById('sync-status');if(!s||!/Synced|Saving/.test(s.textContent)){location.reload();return;}var start=Date.now();var t=setInterval(function(){var x=document.getElementById('sync-status');var txt=x?x.textContent:'';if(Date.now()-start>1800&&txt.indexOf('Synced')===0){clearInterval(t);location.reload();}else if(Date.now()-start>12000){clearInterval(t);location.reload();}},250);}); function save(){
 try{
 var stored=readStored();
 var storedQuestions=(stored&&stored.questions&&typeof stored.questions==='object')?stored.questions:{};
@@ -270,7 +270,7 @@ if(p){point=p[1];}
 var correctLetters=answer?(answer.match(/[A-E]/g)||[]):[];
 var isMulti=correctLetters.length>1;
 var q={num:num,stem:stem,choices:choices,correctLetters:correctLetters,isMulti:isMulti,point:point};
-wrap.appendChild(buildQuestion(q));
+if(!(state.questions[String(q.num)]&&state.questions[String(q.num)].judged)) wrap.appendChild(buildQuestion(q));
 count++;
 });
 total=count;
