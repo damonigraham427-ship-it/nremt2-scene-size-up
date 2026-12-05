@@ -61,16 +61,26 @@ if(p&&typeof p==='object'){return p;}
 }catch(e){}
 return null;
 }
+function betterQuestion(mine,theirs){
+if(!theirs){return mine;}
+if(!mine){return theirs;}
+if(theirs.judged&&!mine.judged){return theirs;}
+return mine;
+}
 function save(){
 try{
 var stored=readStored();
+var storedQuestions=(stored&&stored.questions&&typeof stored.questions==='object')?stored.questions:{};
 var merged={questions:{},scrollY:state.scrollY};
-if(stored){
-if(stored.questions&&typeof stored.questions==='object'){merged.questions=stored.questions;}
-if(!scrollTouched&&typeof stored.scrollY==='number'){merged.scrollY=stored.scrollY;}
-}
-Object.keys(touched).forEach(function(k){if(state.questions[k]){merged.questions[k]=state.questions[k];}});
-Object.keys(merged.questions).forEach(function(k){if(!touched[k]){state.questions[k]=merged.questions[k];}});
+var allKeys={};
+Object.keys(storedQuestions).forEach(function(k){allKeys[k]=true;});
+Object.keys(state.questions).forEach(function(k){allKeys[k]=true;});
+Object.keys(allKeys).forEach(function(k){
+var m=betterQuestion(state.questions[k],storedQuestions[k]);
+if(m){merged.questions[k]=m;}
+});
+if(stored&&!scrollTouched&&typeof stored.scrollY==='number'){merged.scrollY=stored.scrollY;}
+Object.keys(merged.questions).forEach(function(k){state.questions[k]=merged.questions[k];});
 state.scrollY=merged.scrollY;
 localStorage.setItem(KEY,JSON.stringify(merged));
 }catch(e){}
@@ -101,7 +111,7 @@ try{
 var p=JSON.parse(e.newValue);
 if(!p||typeof p!=='object'){return;}
 if(p.questions&&typeof p.questions==='object'){
-Object.keys(p.questions).forEach(function(k){if(!touched[k]){state.questions[k]=p.questions[k];}});
+Object.keys(p.questions).forEach(function(k){state.questions[k]=betterQuestion(state.questions[k],p.questions[k]);});
 }
 if(!scrollTouched&&typeof p.scrollY==='number'){state.scrollY=p.scrollY;}
 updateProgress();
