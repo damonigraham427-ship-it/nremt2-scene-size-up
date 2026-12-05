@@ -56,6 +56,7 @@ var state={questions:{},scrollY:0};
 var touched={};
 var scrollTouched=false;
 var allQuestions=[];
+var missedDrafts={};
 try{
 var raw=localStorage.getItem(KEY);
 if(raw){var parsed=JSON.parse(raw);if(parsed&&typeof parsed==='object'){state.questions=parsed.questions||{};state.scrollY=parsed.scrollY||0;}}
@@ -99,6 +100,7 @@ Object.keys(state.questions).forEach(function(k){if(state.questions[k]&&state.qu
 document.getElementById('progress').textContent='Answered: '+answered+' of '+total;
 }
 function record(num,picked,judged,correct){
+delete missedDrafts[String(num)];
 state.questions[String(num)]={picked:picked.slice(),judged:!!judged,correct:!!correct};
 touched[String(num)]=true;
 save();
@@ -133,7 +135,7 @@ var correctLetters=q.correctLetters;
 var isMulti=q.isMulti;
 var point=q.point;
 var saved=isMissed?null:(state.questions[String(num)]||null);
-var picked=saved&&saved.picked?saved.picked.slice():[];
+var picked=isMissed?((missedDrafts[String(num)]||[]).slice()):(saved&&saved.picked?saved.picked.slice():[]);
 var judged=saved?!!saved.judged:false;
 var d=document.createElement('article');
 d.className='question';
@@ -182,6 +184,7 @@ var at=picked.indexOf(ch.letter);
 if(at>=0){picked.splice(at,1);}else{picked.push(ch.letter);}
 btn.classList.toggle('selected',picked.indexOf(ch.letter)>=0);
 if(!isMissed){record(num,picked,false,false);}
+else{missedDrafts[String(num)]=picked.slice();}
 }else{
 picked=[ch.letter];
 judged=true;
