@@ -14,7 +14,7 @@ nav a{margin-right:16px}
 .stem{font-weight:700}
 .label{font-weight:700}
 #count{color:#555}
-#progress{font-weight:700;margin:6px 0 0}
+#progress{font-weight:700;margin:6px 0 0} .progress-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap} #reset-test{padding:8px 14px;cursor:pointer;font:inherit;border:1px solid #222;border-radius:6px;background:#fff} #reset-test:hover{background:#f5f5f5}
 .choices{margin:6px 0}
 .choice{display:block;width:100%;text-align:left;padding:10px 12px;margin:6px 0;border:1px solid #bbb;border-radius:6px;background:#fff;cursor:pointer;font:inherit;line-height:1.45}
 .choice:hover:not(:disabled){border-color:#222;background:#f5f5f5}
@@ -62,7 +62,7 @@ nav a{margin-right:16px}
 <a href="https://damonigraham427-ship-it.github.io/exams/exams.html">&larr; Exams</a>
 </nav>
 <p id="count">Loading questions&hellip;</p>
-<p id="progress">Answered: 0 of 295</p>
+<div class="progress-row"><p id="progress">Answered: 0 of 295</p><button id="reset-test" type="button">Reset test</button></div>
 </header>
 <main id="questions"></main>
 <section id="formats">
@@ -98,7 +98,7 @@ if(!mine){return theirs;}
 if(theirs.judged&&!mine.judged){return theirs;}
 return mine;
 }
-function save(){
+document.getElementById('reset-test').addEventListener('click',function(){if(!confirm('Reset this test? All your saved answers for this subject will be cleared.'))return;try{localStorage.setItem(KEY,JSON.stringify({questions:{},scrollY:0}));}catch(e){}var s=document.getElementById('sync-status');if(!s||!/Synced|Saving/.test(s.textContent)){location.reload();return;}var start=Date.now();var t=setInterval(function(){var x=document.getElementById('sync-status');var txt=x?x.textContent:'';if(Date.now()-start>1800&&txt.indexOf('Synced')===0){clearInterval(t);location.reload();}else if(Date.now()-start>12000){clearInterval(t);location.reload();}},250);}); function save(){
 try{
 var stored=readStored();
 var storedQuestions=(stored&&stored.questions&&typeof stored.questions==='object')?stored.questions:{};
