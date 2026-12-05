@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correct answers &mdash; NREMT #2 Scene Size-up and Safety</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;max-width:800px;margin:0 auto;padding:24px 16px;line-height:1.55;color:#1a1a1a;background:#fff}
+header{border-bottom:2px solid #222;padding-bottom:12px;margin-bottom:20px}
+h1{font-size:1.6rem;margin:0 0 8px}
+nav a{margin-right:16px}
+.question{border:1px solid #ddd;border-radius:8px;padding:14px 16px;margin:0 0 14px}
+.question p{margin:6px 0}
+.stem{font-weight:700}
+.label{font-weight:700}
+#count{color:#555}
+#progress{font-weight:700;margin:6px 0 0} .progress-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap} #reset-test{padding:8px 14px;cursor:pointer;font:inherit;border:1px solid #222;border-radius:6px;background:#fff} #reset-test:hover{background:#f5f5f5}
+.choices{margin:6px 0}
+.choice{display:block;width:100%;text-align:left;padding:10px 12px;margin:6px 0;border:1px solid #bbb;border-radius:6px;background:#fff;cursor:pointer;font:inherit;line-height:1.45}
+.choice:hover:not(:disabled){border-color:#222;background:#f5f5f5}
+.choice.selected{background:#dbeafe;border-color:#2563eb}
+.choice.correct{background:#d1e7dd;border-color:#198754;color:#0f5132}
+.choice.wrong{background:#f8d7da;border-color:#dc3545;color:#842029}
+.choice.missed{border:2px solid #198754;background:#fff}
+.choice:disabled{cursor:default}
+.check-btn{margin-top:8px;padding:8px 14px;cursor:pointer;font:inherit;border:1px solid #222;border-radius:6px;background:#222;color:#fff}
+.check-btn:disabled{cursor:default;opacity:.6}
+.point{margin-top:10px}.sync-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:960px;margin:0 auto .5rem;padding:.5rem .75rem;border:1px solid #ddd;border-radius:8px;background:#f9fafb;font-size:.9rem}.sync-bar button{cursor:pointer;padding:.35rem .75rem;border:1px solid #222;border-radius:6px;background:#222;color:#fff}
+#formats{margin-top:28px;border-top:2px solid #222;padding-top:16px}
+#formats-progress{font-weight:700;margin:6px 0 12px}
+.format-kind{font-weight:700;color:#555}
+.format-row{border-top:1px solid #eee;padding:10px 0}
+.format-row p{margin:0 0 6px}
+.format-opts{display:flex;flex-wrap:wrap;gap:8px}
+.format-opts .choice{flex:1 1 160px;margin:0}
+.format-label{font-weight:700;margin:10px 0 0}
+.feedback{font-weight:700;margin-top:10px}
+.feedback.correct{color:#0f5132}
+.feedback.wrong{color:#842029}
+.correct-answer{margin:10px 0}
+.format-pool{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.format-chip{display:block;padding:10px 12px;margin:0;border:1px solid #bbb;border-radius:6px;background:#fff;cursor:pointer;font:inherit;line-height:1.45;text-align:left}
+.format-chip:hover:not(:disabled){border-color:#222;background:#f5f5f5}
+.format-chip.selected{background:#dbeafe;border-color:#2563eb}
+.format-chip.correct{background:#d1e7dd;border-color:#198754;color:#0f5132}
+.format-chip.wrong{background:#f8d7da;border-color:#dc3545;color:#842029}
+.format-chip:disabled{cursor:default}
+.format-targets{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.format-box{flex:1 1 200px;border:1px dashed #999;border-radius:8px;padding:10px;min-height:72px}
+.format-box h3{margin:0 0 8px;font-size:1rem}
+.format-box .format-chip{width:100%;margin:0 0 6px}
+.your-list{list-style:none;padding:0;margin:8px 0}
+.your-list .format-chip{width:100%;margin:0 0 6px}
+</style>
+</head>
+<body>
+<header>
+<h1>Correct answers &mdash; Scene Size-up and Safety</h1>
+<nav>
+<a href="https://damonigraham427-ship-it.github.io/nremt2/">&larr; NREMT #2</a>
+<a href="https://study.pocketprep.com/quiz/WgDKCxQGRd">Pocket Prep review page</a>
+<a href="https://study.pocketprep.com/quiz/XFDke7XDH9">Pocket Prep review page</a>
+<a href="https://damonigraham427-ship-it.github.io/exams/exams.html">&larr; Exams</a>
+</nav>
+<p id="count">No correct answers yet.</p>
+</header>
+<main id="questions"></main>
+<script src="sync.js?v=1"></script>
+<script>
+(function(){
+var KEY='nremt2-state-v2-scene-size-up';
+if('scrollRestoration' in history){history.scrollRestoration='manual';}
+var state={questions:{},scrollY:0};
+try{var raw=localStorage.getItem(KEY);if(raw){var parsed=JSON.parse(raw);if(parsed&&typeof parsed==='object'){state.questions=parsed.questions||{};state.scrollY=parsed.scrollY||0;}}}catch(e){}
+function readStored(){try{var raw=localStorage.getItem(KEY);if(!raw){return{questions:{},scrollY:0};}var parsed=JSON.parse(raw);return{questions:parsed.questions||{},scrollY:parsed.scrollY||0};}catch(e){return{questions:{},scrollY:0};}}
+function betterQuestion(a,b){if(!a){return b;}if(!b){return a;}if(a.judged&&!b.judged){return a;}if(b.judged&&!a.judged){return b;}if(a.judged&&b.judged){return a;}return b;}
+function save(){try{var stored=readStored();var merged={questions:{},scrollY:stored.scrollY};Object.keys(stored.questions).forEach(function(k){merged.questions[k]=stored.questions[k];});Object.keys(state.questions).forEach(function(k){merged.questions[k]=betterQuestion(stored.questions[k],state.questions[k]);});localStorage.setItem(KEY,JSON.stringify(merged));}catch(e){}}
+function updateCount(){var n=0;Object.keys(state.questions).forEach(function(k){if(/^\d+$/.test(k)){var v=state.questions[k];if(v&&v.judged&&v.correct){n++;}}});var el=document.getElementById('count');if(n===0){el.textContent='No correct answers yet.';}else{el.textContent=n+' correct answer'+(n===1?'':'s');}}
+function record(num,picked,judged,correct){state.questions[String(num)]={picked:picked.slice(),judged:!!judged,correct:!!correct};save();updateCount();}
+function sameSet(a,b){if(a.length!==b.length){return false;}var s={};a.forEach(function(x){s[x]=true;});return b.every(function(x){return s[x];});}
+function buildQuestion(q){
+var num=q.num;
+var saved=state.questions[String(num)]||null;
+var picked=saved&&saved.picked?saved.picked.slice():[];
+var judged=saved?saved.judged:false;
+var d=document.createElement('article');
+d.className='question';
+d.id='q'+num;
+var stemEl=document.createElement('p');
+stemEl.className='stem';
+stemEl.textContent='Q'+num+'. '+q.stem;
+d.appendChild(stemEl);
+var box=document.createElement('div');
+box.className='choices';
+var btns={};
+var pointEl=document.createElement('p');
+pointEl.className='point';
+var lab=document.createElement('span');
+lab.className='label';
+lab.textContent='Point: ';
+pointEl.appendChild(lab);
+pointEl.appendChild(document.createTextNode(q.point));
+pointEl.hidden=!judged;
+var checkBtn=null;
+function applyJudged(){
+q.choices.forEach(function(c){
+var b=btns[c.letter];
+b.classList.remove('selected');
+if(q.correctLetters.indexOf(c.letter)>=0&&picked.indexOf(c.letter)>=0){b.classList.add('correct');}
+else if(picked.indexOf(c.letter)>=0){b.classList.add('wrong');}
+else if(q.correctLetters.indexOf(c.letter)>=0){b.classList.add('missed');}
+b.disabled=true;
+});
+pointEl.hidden=false;
+if(checkBtn){checkBtn.disabled=true;}
+}
+q.choices.forEach(function(c){
+var b=document.createElement('button');
+b.className='choice';
+b.type='button';
+b.textContent=c.letter+'. '+c.text;
+if(picked.indexOf(c.letter)>=0){b.classList.add('selected');}
+b.addEventListener('click',function(){
+if(judged){return;}
+if(q.isMulti){
+var i=picked.indexOf(c.letter);
+if(i>=0){picked.splice(i,1);b.classList.remove('selected');}
+else{picked.push(c.letter);b.classList.add('selected');}
+record(num,picked,false,false);
+}else{
+picked=[c.letter];
+judged=true;
+var correct=sameSet(picked,q.correctLetters);
+record(num,picked,true,correct);
+applyJudged();
+}
+});
+btns[c.letter]=b;
+box.appendChild(b);
+});
+d.appendChild(box);
+if(q.isMulti){
+checkBtn=document.createElement('button');
+checkBtn.className='check-btn';
+checkBtn.type='button';
+checkBtn.textContent='Check answer';
+checkBtn.addEventListener('click',function(){
+if(judged){return;}
+judged=true;
+var correct=sameSet(picked,q.correctLetters);
+record(num,picked,true,correct);
+applyJudged();
+});
+d.appendChild(checkBtn);
+}
+d.appendChild(pointEl);
+if(judged){applyJudged();}
+return d;
+}
+fetch('questions.md').then(function(r){return r.text();}).then(function(text){
+var wrap=document.getElementById('questions');
+var blocks=text.split(/\r?\n\r?\n/);
+blocks.forEach(function(block){
+var lines=block.split(/\r?\n/);
+var m=lines[0].match(/^Q(\d+)\.\s*(.*)$/);
+if(!m){return;}
+var num=parseInt(m[1],10);
+var stem=m[2];
+var choices=[];
+var answer='';
+var point='';
+lines.slice(1).forEach(function(line){
+var c=line.match(/^([A-E])\.\s+(.*)$/);
+if(c){choices.push({letter:c[1],text:c[2]});return;}
+var a=line.match(/^Answer:\s*(.*)$/);
+if(a){answer=a[1];return;}
+var p=line.match(/^Point:\s*(.*)$/);
+if(p){point=p[1];}
+});
+var correctLetters=answer?answer.match(/[A-E]/g)||[]:[];
+var isMulti=correctLetters.length>1;
+var qq={num:num,stem:stem,choices:choices,correctLetters:correctLetters,isMulti:isMulti,point:point};
+var saved=state.questions[String(num)];
+if(saved&&saved.judged&&saved.correct){wrap.appendChild(buildQuestion(qq));}
+});
+updateCount();
+}).catch(function(){document.getElementById('count').textContent='Could not load questions.md';});
+})();
+</script>
+</body>
+</html>
