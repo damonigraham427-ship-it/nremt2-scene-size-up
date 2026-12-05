@@ -26,9 +26,6 @@ nav a{margin-right:16px}
 .check-btn{margin-top:8px;padding:8px 14px;cursor:pointer;font:inherit;border:1px solid #222;border-radius:6px;background:#222;color:#fff}
 .check-btn:disabled{cursor:default;opacity:.6}
 .point{margin-top:10px}
-#missed-section{margin-top:28px;border-top:2px solid #222;padding-top:12px}
-#missed-section h2{font-size:1.3rem;margin:0 0 12px}
-#missed>p{color:#555}
 </style>
 </head>
 <body>
@@ -43,10 +40,6 @@ nav a{margin-right:16px}
 <p id="progress">Answered: 0 of 295</p>
 </header>
 <main id="questions"></main>
-<section id="missed-section">
-<h2>Missed questions</h2>
-<div id="missed"><p>No missed questions yet.</p></div>
-</section>
 <script>
 (function(){
 var KEY='nremt2-state-v1';
@@ -55,8 +48,6 @@ if('scrollRestoration' in history){history.scrollRestoration='manual';}
 var state={questions:{},scrollY:0};
 var touched={};
 var scrollTouched=false;
-var allQuestions=[];
-var missedDrafts={};
 try{
 var raw=localStorage.getItem(KEY);
 if(raw){var parsed=JSON.parse(raw);if(parsed&&typeof parsed==='object'){state.questions=parsed.questions||{};state.scrollY=parsed.scrollY||0;}}
@@ -100,46 +91,28 @@ Object.keys(state.questions).forEach(function(k){if(state.questions[k]&&state.qu
 document.getElementById('progress').textContent='Answered: '+answered+' of '+total;
 }
 function record(num,picked,judged,correct){
-delete missedDrafts[String(num)];
 state.questions[String(num)]={picked:picked.slice(),judged:!!judged,correct:!!correct};
 touched[String(num)]=true;
 save();
 updateProgress();
-renderMissed();
 }
 function sameSet(a,b){
 if(a.length!==b.length){return false;}
 return a.slice().sort().join(',')===b.slice().sort().join(',');
 }
-function renderMissed(){
-var wrap=document.getElementById('missed');
-if(!wrap){return;}
-wrap.innerHTML='';
-var missed=allQuestions.filter(function(q){
-var s=state.questions[String(q.num)];
-return s&&s.judged&&!s.correct;
-});
-if(!missed.length){
-var p=document.createElement('p');
-p.textContent='No missed questions yet.';
-wrap.appendChild(p);
-return;
-}
-missed.forEach(function(q){wrap.appendChild(buildQuestion(q,true));});
-}
-function buildQuestion(q,isMissed){
+function buildQuestion(q){
 var num=q.num;
 var stem=q.stem;
 var choices=q.choices;
 var correctLetters=q.correctLetters;
 var isMulti=q.isMulti;
 var point=q.point;
-var saved=isMissed?null:(state.questions[String(num)]||null);
-var picked=isMissed?((missedDrafts[String(num)]||[]).slice()):(saved&&saved.picked?saved.picked.slice():[]);
+var saved=state.questions[String(num)]||null;
+var picked=saved&&saved.picked?saved.picked.slice():[];
 var judged=saved?!!saved.judged:false;
 var d=document.createElement('article');
 d.className='question';
-d.id=(isMissed?'missed-q':'q')+num;
+d.id='q'+num;
 var stemEl=document.createElement('p');
 stemEl.className='stem';
 stemEl.textContent='Q'+num+'. '+stem;
@@ -183,8 +156,7 @@ if(isMulti){
 var at=picked.indexOf(ch.letter);
 if(at>=0){picked.splice(at,1);}else{picked.push(ch.letter);}
 btn.classList.toggle('selected',picked.indexOf(ch.letter)>=0);
-if(!isMissed){record(num,picked,false,false);}
-else{missedDrafts[String(num)]=picked.slice();}
+record(num,picked,false,false);
 }else{
 picked=[ch.letter];
 judged=true;
@@ -228,7 +200,6 @@ Object.keys(p.questions).forEach(function(k){state.questions[k]=betterQuestion(s
 }
 if(!scrollTouched&&typeof p.scrollY==='number'){state.scrollY=p.scrollY;}
 updateProgress();
-renderMissed();
 }catch(err){}
 });
 fetch('questions.md').then(function(r){return r.text();}).then(function(text){
@@ -254,14 +225,12 @@ if(p){point=p[1];}
 var correctLetters=answer?(answer.match(/[A-E]/g)||[]):[];
 var isMulti=correctLetters.length>1;
 var q={num:num,stem:stem,choices:choices,correctLetters:correctLetters,isMulti:isMulti,point:point};
-allQuestions.push(q);
-wrap.appendChild(buildQuestion(q,false));
+wrap.appendChild(buildQuestion(q));
 count++;
 });
 total=count;
 document.getElementById('count').textContent=count+' questions';
 updateProgress();
-renderMissed();
 if(state.scrollY){window.scrollTo(0,state.scrollY);}
 }).catch(function(){
 document.getElementById('count').textContent='Could not load questions.md';
