@@ -1,10 +1,13 @@
 // Scene Size-up and Safety — per-subject cloud sync.
 //
 // Local storage key: 'nremt2-state-v2-scene-size-up' (this subject only).
+// Local comments key: 'nremt2-comments-scene-size-up' (this subject only).
 // Cloud copy: Firestore, document users/{uid}, field `state`, under the
 // per-subject key 'nremt2:scene-size-up'. Same Firebase project and the
 // same Google sign-in flow as the master portal (exams/sync.js), so the
-// owner's existing Google sign-in covers this portal too.
+// owner's existing Google sign-in covers this portal too. Comments sync
+// through the same document and field, under the per-subject key
+// 'nremt2:scene-size-up-comments'.
 //
 // Merge rule (pull on load): per question, a judged answer beats an
 // unjudged one; otherwise the local answer wins and the cloud copy only
@@ -14,9 +17,14 @@
 // Scroll position is also pushed to the cloud as part of the stored
 // state (it is part of the same stored shape), so it restores on another
 // browser; answers are what the merge protects.
+// Comments merge rule (pull on load): per entry, the larger ts wins;
+// an entry present on only one side is kept. A deleted comment is pushed
+// as an absent entry, so the next push removes it from the cloud copy.
 //
 // Push: after a judged answer (any write to the local key) the state is
 // pushed to Firestore, debounced by 1200 ms, as in the master portal.
+// A write to the comments key pushes the comments the same way, in the
+// same debounced push as the state.
 //
 // This portal renders its questions from localStorage at load, so when
 // a pull actually changes the local state the page reloads once, in that
@@ -24,11 +32,14 @@
 // never happens when the merged state is identical to the local state,
 // and never after the user has already answered a question in that load
 // (those merged answers are still saved locally and show on the next
-// load).
+// load). The same reload applies when a pull changes the local comments,
+// so a restored comment is displayed on that load.
 (function () {
   'use strict';
   var LOCAL_KEY = 'nremt2-state-v2-scene-size-up';
   var CLOUD_KEY = 'nremt2:scene-size-up';
+  var COMMENTS_LOCAL_KEY = 'nremt2-comments-scene-size-up';
+  var COMMENTS_CLOUD_KEY = 'nremt2:scene-size-up-comments';
   var FIREBASE_CONFIG = {
     apiKey: 'AIzaSyBzbTvEvQqGYWPMu8EPQr4SPk_rWZhvsEA',
     authDomain: 'exams-sync.firebaseapp.com',
@@ -55,7 +66,7 @@
   bar.className = 'sync-bar';
   var statusEl = document.createElement('span');
   statusEl.id = 'sync-status';
-  statusEl.textContent = 'Sync: off \u2014 your data is on this device only';
+  statusEl.textContent = 'Sync: off — your data is on this device only';
   var btn = document.createElement('button');
   btn.id = 'sync-btn';
   btn.type = 'button';
@@ -71,7 +82,7 @@
   }
   function setStatus(text) { statusEl.textContent = text; }
   function syncedLabel() {
-    return 'Synced \u2713 \u00b7 ' + (user && user.email ? user.email : 'signed in');
+    return 'Synced ✓ · ' + (user && user.email ? user.email : 'signed in');
   }
 
   // ---- Local state helpers ----
@@ -108,6 +119,39 @@
     return JSON.stringify(a || null) === JSON.stringify(b || null);
   }
 
+  // ---- Local comments helpers ----
+  // Shape: { "<page>:<qnum>": { text: "...", ts: <epoch ms> } }
+  function readLocalComments() {
+    try {
+      var raw = localStorage.getItem(COMMENTS_LOCAL_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+    } catch (err) {}
+    return {};
+  }
+  function commentTs(entry) {
+    var ts = (entry && typeof entry === 'object') ? Number(entry.ts) : NaN;
+    return isFinite(ts) ? ts : 0;
+  }
+  function betterComment(mine, theirs) {
+    if (!theirs) return mine;
+    if (!mine) return theirs;
+    return commentTs(theirs) > commentTs(mine) ? theirs : mine;
+  }
+  function mergeComments(local, remote) {
+    var merged = {};
+    var keys = {};
+    Object.keys(local || {}).forEach(function (k) { keys[k] = true; });
+    Object.keys(remote || {}).forEach(function (k) { keys[k] = true; });
+    Object.keys(keys).forEach(function (k) {
+      merged[k] = betterComment(local[k], remote[k]);
+    });
+    return merged;
+  }
+  function sameComments(a, b) {
+    return JSON.stringify(a || null) === JSON.stringify(b || null);
+  }
+
   // ---- Push (debounced, like the master portal) ----
   function schedulePush() {
     if (!user || !db) { pushPending = true; return; }
@@ -117,31 +161,35 @@
   function pushCloud() {
     if (!user || !db) return;
     var state = readLocal();
+    var comments = readLocalComments();
     var data = { updatedAt: Date.now(), state: {} };
     data.state[CLOUD_KEY] = state;
-    setStatus('Saving\u2026');
+    data.state[COMMENTS_CLOUD_KEY] = comments;
+    setStatus('Saving…');
     db.collection('users').doc(user.uid).set(data, { merge: true }).then(function () {
       setStatus(syncedLabel());
     }).catch(function () {
-      setStatus('Sync error \u2014 will retry');
+      setStatus('Sync error — will retry');
     });
   }
-  function pushMerged(merged) {
+  function pushMerged(merged, mergedComments) {
     if (!user || !db) return;
     var data = { updatedAt: Date.now(), state: {} };
     data.state[CLOUD_KEY] = merged;
+    data.state[COMMENTS_CLOUD_KEY] = mergedComments;
     db.collection('users').doc(user.uid).set(data, { merge: true }).then(function () {
       setStatus(syncedLabel());
     }).catch(function () {
-      setStatus('Sync error \u2014 will retry');
+      setStatus('Sync error — will retry');
     });
   }
 
-  // Intercept writes to the local key so judged answers push to the cloud.
-  // Installed immediately, before Firebase loads, so no answer is missed.
+  // Intercept writes to the local keys so judged answers and comments
+  // push to the cloud. Installed immediately, before Firebase loads,
+  // so no answer or comment is missed.
   localStorage.setItem = function (key, value) {
     nativeSetItem(key, value);
-    if (key === LOCAL_KEY) {
+    if (key === LOCAL_KEY || key === COMMENTS_LOCAL_KEY) {
       localWrites++;
       schedulePush();
     }
@@ -150,7 +198,7 @@
   // ---- Pull on sign-in ----
   function pullCloud() {
     if (!user || !db) return;
-    setStatus('Syncing\u2026');
+    setStatus('Syncing…');
     db.collection('users').doc(user.uid).get().then(function (snap) {
       if (!snap.exists) {
         setStatus(syncedLabel());
@@ -158,28 +206,29 @@
         return;
       }
       var remoteAll = (snap.data() || {}).state || {};
-      var remote = remoteAll[CLOUD_KEY];
-      if (!remote || typeof remote !== 'object') {
-        setStatus(syncedLabel());
-        schedulePush();
-        return;
-      }
+      var remote = (remoteAll[CLOUD_KEY] && typeof remoteAll[CLOUD_KEY] === 'object')
+        ? remoteAll[CLOUD_KEY] : { questions: {}, scrollY: 0 };
+      var remoteComments = (remoteAll[COMMENTS_CLOUD_KEY] && typeof remoteAll[COMMENTS_CLOUD_KEY] === 'object')
+        ? remoteAll[COMMENTS_CLOUD_KEY] : {};
       var local = readLocal();
       var merged = mergeStates(local, remote);
-      var changedLocal = !sameState(merged, local);
-      var changedRemote = !sameState(merged, remote);
+      var localComments = readLocalComments();
+      var mergedComments = mergeComments(localComments, remoteComments);
+      var changedLocal = !sameState(merged, local) || !sameComments(mergedComments, localComments);
+      var changedRemote = !sameState(merged, remote) || !sameComments(mergedComments, remoteComments);
       if (changedLocal) {
         nativeSetItem(LOCAL_KEY, JSON.stringify(merged));
+        nativeSetItem(COMMENTS_LOCAL_KEY, JSON.stringify(mergedComments));
         if (!reloadDone && localWrites === 0) {
           reloadDone = true;
           location.reload();
           return;
         }
       }
-      if (changedRemote) pushMerged(merged);
+      if (changedRemote) pushMerged(merged, mergedComments);
       else setStatus(syncedLabel());
     }).catch(function () {
-      setStatus('Sync error \u2014 will retry');
+      setStatus('Sync error — will retry');
     });
   }
 
@@ -213,7 +262,7 @@
           if (pushPending) { pushPending = false; schedulePush(); }
         } else {
           btn.textContent = 'Sign in to sync';
-          setStatus('Sync: off \u2014 your data is on this device only');
+          setStatus('Sync: off — your data is on this device only');
         }
       });
     } catch (err) {
@@ -221,14 +270,14 @@
     }
   }
   btn.addEventListener('click', function () {
-    if (!firebaseReady || !auth) { setStatus('Sync is still loading\u2026'); return; }
+    if (!firebaseReady || !auth) { setStatus('Sync is still loading…'); return; }
     if (user) { auth.signOut(); return; }
     var provider = new firebase.auth.GoogleAuthProvider();
     auth.signInWithPopup(provider).catch(function (err) {
       if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request')) {
         auth.signInWithRedirect(provider);
       } else {
-        setStatus('Sync sign-in failed \u2014 try again');
+        setStatus('Sync sign-in failed — try again');
       }
     });
   });
