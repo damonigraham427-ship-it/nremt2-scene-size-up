@@ -65,11 +65,7 @@ nav a{margin-right:16px}
 <div class="progress-row"><p id="progress">Answered: 0 of 295</p><button id="reset-test" type="button">Reset test</button></div><div id="reset-dialog" hidden><p>Reset this test? All your saved answers for this subject will be cleared.</p><button id="reset-confirm" type="button">Reset test</button><button id="reset-cancel" type="button">Cancel</button></div>
 </header>
 <main id="questions"></main>
-<section id="formats">
-<h2>New exam formats</h2>
-<p id="formats-progress">Formats answered: 0 of 9</p>
-<div id="formats-list"><p>Loading new-format items&hellip;</p></div>
-</section>
+
 <script src="sync.js?v=1"></script>
 <script>
 (function(){
@@ -120,19 +116,6 @@ function updateProgress(){
 var answered=0;
 Object.keys(state.questions).forEach(function(k){if(/^\d+$/.test(k)&&state.questions[k]&&state.questions[k].judged){answered++;}});
 document.getElementById('progress').textContent='Answered: '+answered+' of '+total;
-}
-var FORMAT_IDS=['OT1','OT2','OT3','BL1','BL2','BL3','DD1','DD2','DD3'];
-function updateFormatsProgress(){
-var answered=0;
-FORMAT_IDS.forEach(function(id){var e=state.questions[id];if(e&&e.judged){answered++;}});
-var el=document.getElementById('formats-progress');
-if(el){el.textContent='Formats answered: '+answered+' of '+FORMAT_IDS.length;}
-}
-function recordFormat(id,picked,judged,correct){
-state.questions[id]={picked:picked.slice(),judged:!!judged,correct:!!correct};
-save();
-updateProgress();
-updateFormatsProgress();
 }
 function record(num,picked,judged,correct){
 state.questions[String(num)]={picked:picked.slice(),judged:!!judged,correct:!!correct};
@@ -244,33 +227,20 @@ Object.keys(p.questions).forEach(function(k){state.questions[k]=betterQuestion(s
 }
 if(!scrollTouched&&typeof p.scrollY==='number'){state.scrollY=p.scrollY;}
 updateProgress();
-updateFormatsProgress();
+
 }catch(err){}
 });
+/* Inline new-format items (options-table, build-list, drag-drop, drag-drop-label) from questions.md. */
+function parseQuestions(text){var out=[];var lines=text.split(String.fromCharCode(10));var block=[];function flush(){if(!block.length){return;}var ls=block.map(function(s){return s.trim();}).filter(function(s){return s;});block=[];if(!ls.length){return;}var m=ls[0].match(/^Q([0-9]+)\.[ ]*(.*)$/);if(!m){return;}var num=m[1];var rest=m[2];var fm=rest.match(/^\[(OPTIONS TABLE|BUILD LIST|DRAG AND DROP - LABEL|DRAG AND DROP)\][ ]*(.*)$/);if(fm){var kind=fm[1]==='OPTIONS TABLE'?'options-table':fm[1]==='BUILD LIST'?'build-list':fm[1]==='DRAG AND DROP - LABEL'?'drag-drop-label':'drag-drop';var stem=fm[2];var cols=[];var rows=[];var options=[];var answerOrder=[];var point='';var mode='';var hm=stem.match(/^(.*?)[ ]+(Columns|Targets|Labels):[ ]*(.*)$/);if(hm){stem=hm[1];cols=hm[3].split('|').map(function(x){return x.trim();}).filter(function(x){return x;});}ls.slice(1).forEach(function(line){var p=line.match(/^Point:[ ]*(.*)$/);if(p){point=p[1];return;}var h=line.match(/^(Columns|Targets|Labels):[ ]*(.*)$/);if(h){cols=h[2].split('|').map(function(x){return x.trim();}).filter(function(x){return x;});return;}if(line==='Options:'){mode='options';return;}if(line==='Answer order:'){mode='answer';return;}if(line==='Rows:'){mode='rows';return;}var row=line.match(/^-[ ]+(.*?)[ ]*=>[ ]*(.*?)[ ]*$/);if(row){var txt=row[1];var ans=row[2];var pp=ans.match(/^(.*?)[ ]+Point:[ ]*(.*)$/);if(pp){ans=pp[1];point=pp[2];}rows.push({text:txt,answer:ans});return;}var opt=line.match(/^-[ ]+(.*)$/);if(opt){var t=opt[1];var ao=t.match(/^(.*?)[ ]+Answer order:[ ]*$/);if(ao){t=ao[1];mode='answer';}var pp2=t.match(/^(.*?)[ ]+Point:[ ]*(.*)$/);if(pp2){t=pp2[1];point=pp2[2];}if(mode==='answer'){answerOrder.push(t);}else{options.push(t);}return;}var ao2=line.match(/^([0-9]+)\.[ ]+(.*)$/);if(ao2){var t2=ao2[2];var pp3=t2.match(/^(.*?)[ ]+Point:[ ]*(.*)$/);if(pp3){t2=pp3[1];point=pp3[2];}answerOrder.push(t2);return;}});out.push({kind:kind,num:num,stem:stem,point:point,columns:cols,rows:rows,options:options,answerOrder:answerOrder});return;}var choices=[];var answer='';var point='';ls.slice(1).forEach(function(line){var c=line.match(/^([A-E])\.[ ]+(.*)$/);if(c){choices.push({letter:c[1],text:c[2]});return;}var a=line.match(/^Answer:[ ]*(.*)$/);if(a){answer=a[1];return;}var p=line.match(/^Point:[ ]*(.*)$/);if(p){point=p[1];}});var correctLetters=answer?(answer.match(/[A-E]/g)||[]):[];out.push({kind:'regular',num:num,stem:rest,choices:choices,correctLetters:correctLetters,isMulti:correctLetters.length>1,point:point});}lines.forEach(function(l){if(!l.trim()){flush();}else{block.push(l);}});flush();return out;}
+function fmtLabel(kind){return kind==='options-table'?'Options table':kind==='build-list'?'Build list':kind==='drag-drop-label'?'Drag and drop - label':'Drag and drop';}
+function sameArray(a,b){if(!a||!b||a.length!==b.length){return false;}for(var i=0;i<a.length;i++){if(a[i]!==b[i]){return false;}}return true;}
+function buildFormat(q){var saved=state.questions[String(q.num)];var locked=false;var picked=[];if(saved&&Array.isArray(saved.picked)){picked=saved.picked.slice();}var d=document.createElement('article');d.className='question';d.id='q'+q.num;var stemEl=document.createElement('p');stemEl.className='stem';stemEl.textContent='Q'+q.num+'. '+q.stem;d.appendChild(stemEl);var kindEl=document.createElement('p');kindEl.className='format-kind';kindEl.textContent=fmtLabel(q.kind);d.appendChild(kindEl);var feedbackEl=document.createElement('p');feedbackEl.className='feedback';feedbackEl.hidden=true;var pointEl=null;if(q.point){pointEl=document.createElement('p');pointEl.className='point';var lab=document.createElement('span');lab.className='label';lab.textContent='Point: ';pointEl.appendChild(lab);pointEl.appendChild(document.createTextNode(q.point));pointEl.hidden=true;}var answerEl=document.createElement('p');answerEl.className='correct-answer';answerEl.hidden=true;var checkBtn=document.createElement('button');checkBtn.type='button';checkBtn.className='check-btn';checkBtn.textContent='Check answer';function lockAll(){d.querySelectorAll('button').forEach(function(b){b.disabled=true;});}function finish(isCorrect,mark){locked=true;record(q.num,picked,true,isCorrect);feedbackEl.textContent=isCorrect?'Correct':'Incorrect';feedbackEl.classList.add(isCorrect?'correct':'wrong');feedbackEl.hidden=false;if(pointEl){pointEl.hidden=false;}lockAll();if(mark){mark(isCorrect);}lockAll();}if(q.kind==='options-table'||q.kind==='drag-drop-label'){var rowsWrap=document.createElement('div');q.rows.forEach(function(row,i){var rowEl=document.createElement('div');rowEl.className='format-row';var rp=document.createElement('p');rp.textContent=row.text;rowEl.appendChild(rp);var opts=document.createElement('div');opts.className='format-opts';q.columns.forEach(function(col){var b=document.createElement('button');b.type='button';b.className='choice format-opt';b.textContent=col;if(picked[i]===col){b.classList.add('selected');}b.addEventListener('click',function(){if(locked){return;}picked[i]=col;rowEl.querySelectorAll('.format-opt').forEach(function(x){x.classList.toggle('selected',x===b);});record(q.num,picked,false,false);});opts.appendChild(b);});rowEl.appendChild(opts);rowsWrap.appendChild(rowEl);});d.appendChild(rowsWrap);checkBtn.addEventListener('click',function(){if(locked){return;}if(!q.rows.every(function(r,i){return !!picked[i];})){return;}var isCorrect=q.rows.every(function(r,i){return picked[i]===r.answer;});finish(isCorrect,function(ok){rowsWrap.querySelectorAll('.format-row').forEach(function(rowEl,i){rowEl.querySelectorAll('.format-opt').forEach(function(b){if(b.textContent===q.rows[i].answer){b.classList.add('correct');}if(b.textContent===picked[i]&&picked[i]!==q.rows[i].answer){b.classList.add('wrong');}});});if(!ok){answerEl.textContent='Correct answers: '+q.rows.map(function(r){return r.text+' - '+r.answer;}).join('; ');answerEl.hidden=false;}});});}else if(q.kind==='build-list'){picked=picked.filter(function(o){return q.options.indexOf(o)>=0;});var poolLabel=document.createElement('p');poolLabel.className='format-label';poolLabel.textContent='Options:';var poolEl=document.createElement('div');poolEl.className='format-pool';var listTitle=document.createElement('p');listTitle.className='format-label';listTitle.textContent='Your list:';var listEl=document.createElement('ol');listEl.className='your-list';var renderBL=function(){poolEl.innerHTML='';q.options.forEach(function(o){if(picked.indexOf(o)>=0){return;}var b=document.createElement('button');b.type='button';b.className='format-chip';b.textContent=o;b.addEventListener('click',function(){if(locked){return;}picked.push(o);record(q.num,picked,false,false);renderBL();});poolEl.appendChild(b);});listEl.innerHTML='';picked.forEach(function(o,idx){var li=document.createElement('li');var b=document.createElement('button');b.type='button';b.className='format-chip';b.textContent=(idx+1)+'. '+o;b.addEventListener('click',function(){if(locked){return;}picked.splice(idx,1);record(q.num,picked,false,false);renderBL();});li.appendChild(b);listEl.appendChild(li);});};renderBL();d.appendChild(poolLabel);d.appendChild(poolEl);d.appendChild(listTitle);d.appendChild(listEl);checkBtn.addEventListener('click',function(){if(locked){return;}if(picked.length!==q.options.length){return;}var isCorrect=sameArray(picked,q.answerOrder);finish(isCorrect,function(ok){Array.prototype.forEach.call(listEl.children,function(li,idx){var b=li.querySelector('button');if(picked[idx]===q.answerOrder[idx]){b.classList.add('correct');}else{b.classList.add('wrong');}});if(!ok){answerEl.textContent='Correct order: '+q.answerOrder.join(' -> ');answerEl.hidden=false;}});});}else{var poolLabel=document.createElement('p');poolLabel.className='format-label';poolLabel.textContent='Items:';var poolEl=document.createElement('div');poolEl.className='format-pool';var targetsLabel=document.createElement('p');targetsLabel.className='format-label';targetsLabel.textContent='Targets:';var targetsEl=document.createElement('div');targetsEl.className='format-targets';var selected=-1;picked=q.rows.map(function(r,i){return picked[i]||null;});var renderDD=function(){poolEl.innerHTML='';q.rows.forEach(function(item,i){if(picked[i]){return;}var b=document.createElement('button');b.type='button';b.className='format-chip';b.textContent=item.text;if(selected===i){b.classList.add('selected');}b.addEventListener('click',function(){if(locked){return;}selected=(selected===i)?-1:i;renderDD();});poolEl.appendChild(b);});targetsEl.innerHTML='';q.columns.forEach(function(target){var box=document.createElement('div');box.className='format-box';var h=document.createElement('h3');h.textContent=target;box.appendChild(h);q.rows.forEach(function(item,i){if(picked[i]!==target){return;}var b=document.createElement('button');b.type='button';b.className='format-chip';b.textContent=item.text;if(locked){b.classList.add(picked[i]===item.answer?'correct':'wrong');}b.addEventListener('click',function(){if(locked){return;}picked[i]=null;if(selected===i){selected=-1;}record(q.num,picked,false,false);renderDD();});box.appendChild(b);});box.addEventListener('click',function(e){if(locked){return;}if(selected<0){return;}if(e.target!==box&&e.target.tagName!=='H3'){return;}picked[selected]=target;selected=-1;record(q.num,picked,false,false);renderDD();});targetsEl.appendChild(box);});};renderDD();d.appendChild(poolLabel);d.appendChild(poolEl);d.appendChild(targetsLabel);d.appendChild(targetsEl);checkBtn.addEventListener('click',function(){if(locked){return;}if(!q.rows.every(function(r,i){return !!picked[i];})){return;}var isCorrect=q.rows.every(function(r,i){return picked[i]===r.answer;});finish(isCorrect,function(ok){renderDD();if(!ok){answerEl.textContent='Correct placements: '+q.rows.map(function(r){return r.text+' - '+r.answer;}).join('; ');answerEl.hidden=false;}});});}d.appendChild(feedbackEl);if(pointEl){d.appendChild(pointEl);}d.appendChild(answerEl);d.appendChild(checkBtn);return d;}
 fetch('questions.md').then(function(r){return r.text();}).then(function(text){
-var blocks=text.split(/\r?\n\s*\r?\n/);
+var qs=parseQuestions(text);
 var wrap=document.getElementById('questions');
 var count=0;
-blocks.forEach(function(block){
-var lines=block.split(/\r?\n/).map(function(l){return l.trim();}).filter(function(l){return l;});
-if(!lines.length){return;}
-var m=lines[0].match(/^Q(\d+)\.\s+(.*)$/);
-if(!m){return;}
-var num=m[1];
-var stem=m[2];
-var choices=[],answer='',point='';
-lines.slice(1).forEach(function(line){
-var c=line.match(/^([A-E])\.\s+(.*)$/);
-if(c){choices.push({letter:c[1],text:c[2]});return;}
-var a=line.match(/^Answer:\s*(.*)$/);
-if(a){answer=a[1];return;}
-var p=line.match(/^Point:\s*(.*)$/);
-if(p){point=p[1];}
-});
-var correctLetters=answer?(answer.match(/[A-E]/g)||[]):[];
-var isMulti=correctLetters.length>1;
-var q={num:num,stem:stem,choices:choices,correctLetters:correctLetters,isMulti:isMulti,point:point};
-if(!(state.questions[String(q.num)]&&state.questions[String(q.num)].judged)) wrap.appendChild(buildQuestion(q));
+qs.forEach(function(q){
+if(!(state.questions[String(q.num)]&&state.questions[String(q.num)].judged))wrap.appendChild(q.kind==='regular'?buildQuestion(q):buildFormat(q));
 count++;
 });
 total=count;
@@ -280,251 +250,7 @@ if(state.scrollY){window.scrollTo(0,state.scrollY);}
 }).catch(function(){
 document.getElementById('count').textContent='Could not load questions.md';
 });
-function fmtHash(s){var h=0;for(var i=0;i<s.length;i++){h=((h<<5)-h+s.charCodeAt(i))|0;}return h;}
-function fmtShuffle(arr,seed){var a=arr.slice();var s=(seed>>>0)||1;function rnd(){s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;}for(var i=a.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
-function fmtEl(tag,cls,text){var e=document.createElement(tag);if(cls){e.className=cls;}if(text!=null){e.textContent=text;}return e;}
-function fmtPointEl(point,judged){var p=fmtEl('p','point');var lab=fmtEl('span','label','Point: ');p.appendChild(lab);p.appendChild(document.createTextNode(point));p.hidden=!judged;return p;}
-function fmtParse(text){
-var items=[];var cur=null;var mode='';
-text.split(/\r?\n/).forEach(function(raw){
-var line=raw.trim();
-if(!line){return;}
-var hm=line.match(/^(OT\d|BL\d|DD\d)\.\s+(.*)$/);
-if(hm){cur={id:hm[1],kind:hm[1].slice(0,2),stem:hm[2],columns:[],targets:[],rows:[],pool:[],answer:[],items:[],point:''};items.push(cur);mode='';return;}
-if(!cur){return;}
-var cm=line.match(/^Columns:\s*(.*)$/);if(cm){cur.columns=cm[1].split('|').map(function(s){return s.trim();}).filter(Boolean);return;}
-var tm=line.match(/^Targets:\s*(.*)$/);if(tm){cur.targets=tm[1].split('|').map(function(s){return s.trim();}).filter(Boolean);return;}
-if(line==='Rows:'){mode='rows';return;}
-if(line==='Pool:'){mode='pool';return;}
-if(line==='Answer order:'){mode='answer';return;}
-if(line==='Items:'){mode='items';return;}
-var pm=line.match(/^Point:\s*(.*)$/);if(pm){cur.point=pm[1];mode='';return;}
-var bm=line.match(/^-\s+(.*)$/);
-if(bm){
-var parts=bm[1].split('=>').map(function(s){return s.trim();});
-if(mode==='rows'){cur.rows.push({text:parts[0],answer:parts[1]||''});}
-else if(mode==='items'){cur.items.push({text:parts[0],answer:parts[1]||''});}
-else if(mode==='pool'){cur.pool.push(parts[0]);}
-return;}
-var nm=line.match(/^\d+\.\s+(.*)$/);
-if(nm&&mode==='answer'){cur.answer.push(nm[1]);}
-});
-return items;
-}
-function fmtBuild(item){
-var saved=state.questions[item.id]||null;
-var picked=saved&&saved.picked?saved.picked.slice():[];
-var judged=saved?!!saved.judged:false;
-var d=fmtEl('article','question format-item');
-d.id='format-'+item.id;
-var kindName=item.kind==='OT'?'Options table':item.kind==='BL'?'Build list':'Drag and drop';
-d.appendChild(fmtEl('p','format-kind',kindName));
-d.appendChild(fmtEl('p','stem',item.id+'. '+item.stem));
-var feedbackEl=fmtEl('p','feedback');
-feedbackEl.hidden=!judged;
-if(judged){feedbackEl.textContent=saved.correct?'Correct':'Incorrect';feedbackEl.className='feedback '+(saved.correct?'correct':'wrong');}
-var pointEl=item.point?fmtPointEl(item.point,judged):null;
-var answerEl=fmtEl('div','correct-answer');
-answerEl.hidden=!judged;
-var checkBtn=fmtEl('button','check-btn','Check answer');
-checkBtn.type='button';
-var applyJudged=null;
-function lockAll(){checkBtn.disabled=true;Array.prototype.forEach.call(d.querySelectorAll('button'),function(b){b.disabled=true;});}
-function finish(correct){
-judged=true;
-recordFormat(item.id,picked,true,correct);
-feedbackEl.textContent=correct?'Correct':'Incorrect';
-feedbackEl.className='feedback '+(correct?'correct':'wrong');
-feedbackEl.hidden=false;
-if(pointEl){pointEl.hidden=false;}
-answerEl.hidden=false;
-if(applyJudged){applyJudged();}
-lockAll();
-}
-if(item.kind==='OT'){
-while(picked.length<item.rows.length){picked.push('');}
-item.rows.forEach(function(row,ri){
-var rowEl=fmtEl('div','format-row');
-rowEl.appendChild(fmtEl('p',null,row.text));
-var opts=fmtEl('div','format-opts');
-item.columns.forEach(function(col){
-var btn=fmtEl('button','choice format-opt',col);
-btn.type='button';
-if(picked[ri]===col){btn.classList.add('selected');}
-if(judged){
-if(col===row.answer){btn.classList.add('correct');}
-else if(picked[ri]===col){btn.classList.add('wrong');}
-}
-btn.addEventListener('click',function(){
-if(judged){return;}
-picked[ri]=col;
-Array.prototype.forEach.call(opts.children,function(b){b.classList.toggle('selected',b.textContent===col);});
-recordFormat(item.id,picked,false,false);
-});
-opts.appendChild(btn);
-});
-rowEl.appendChild(opts);
-d.appendChild(rowEl);
-});
-applyJudged=function(){
-Array.prototype.forEach.call(d.querySelectorAll('.format-row'),function(rowEl,ri){
-Array.prototype.forEach.call(rowEl.querySelectorAll('.format-opt'),function(b){
-b.classList.remove('selected');
-if(b.textContent===item.rows[ri].answer){b.classList.add('correct');}
-else if(picked[ri]===b.textContent){b.classList.add('wrong');}
-});
-});
-};
-var ansList=fmtEl('ol');
-item.rows.forEach(function(row){ansList.appendChild(fmtEl('li',null,row.text+' \u2014 '+row.answer));});
-answerEl.appendChild(fmtEl('p','format-label','Correct options:'));
-answerEl.appendChild(ansList);
-checkBtn.addEventListener('click',function(){
-if(judged){return;}
-var correct=item.rows.every(function(row,ri){return picked[ri]===row.answer;});
-finish(correct);
-});
-}else if(item.kind==='BL'){
-picked=picked.filter(function(t){return item.pool.indexOf(t)>=0;});
-var poolWrap=fmtEl('div','format-pool');
-var listWrap=fmtEl('ol','your-list');
-d.appendChild(fmtEl('p','format-label','Pool:'));
-d.appendChild(poolWrap);
-d.appendChild(fmtEl('p','format-label','Your list:'));
-d.appendChild(listWrap);
-function renderBL(){
-poolWrap.innerHTML='';
-listWrap.innerHTML='';
-fmtShuffle(item.pool,fmtHash(item.id)).forEach(function(text){
-if(picked.indexOf(text)>=0){return;}
-var btn=fmtEl('button','format-chip',text);
-btn.type='button';btn.disabled=judged;
-btn.addEventListener('click',function(){
-if(judged){return;}
-picked.push(text);
-recordFormat(item.id,picked,false,false);
-renderBL();
-});
-poolWrap.appendChild(btn);
-});
-picked.forEach(function(text,idx){
-var li=document.createElement('li');
-var btn=fmtEl('button','format-chip',(idx+1)+'. '+text);
-btn.type='button';btn.disabled=judged;
-btn.addEventListener('click',function(){
-if(judged){return;}
-picked.splice(idx,1);
-recordFormat(item.id,picked,false,false);
-renderBL();
-});
-li.appendChild(btn);
-listWrap.appendChild(li);
-});
-}
-renderBL();
-var ansList=fmtEl('ol');
-item.answer.forEach(function(text){ansList.appendChild(fmtEl('li',null,text));});
-answerEl.appendChild(fmtEl('p','format-label','Correct order:'));
-answerEl.appendChild(ansList);
-checkBtn.addEventListener('click',function(){
-if(judged){return;}
-var correct=picked.length===item.answer.length&&picked.every(function(t,i){return t===item.answer[i];});
-finish(correct);
-});
-}else{
-while(picked.length<item.items.length){picked.push('');}
-var selected=-1;
-var chipsWrap=fmtEl('div','format-pool');
-var targetsWrap=fmtEl('div','format-targets');
-d.appendChild(fmtEl('p','format-label','Items:'));
-d.appendChild(chipsWrap);
-d.appendChild(fmtEl('p','format-label','Targets:'));
-d.appendChild(targetsWrap);
-function renderDD(){
-chipsWrap.innerHTML='';
-targetsWrap.innerHTML='';
-var order=fmtShuffle(item.items.map(function(it,i){return i;}),fmtHash(item.id));
-order.forEach(function(i){
-if(picked[i]){return;}
-var btn=fmtEl('button','format-chip',item.items[i].text);
-btn.type='button';btn.disabled=judged;
-btn.draggable=!judged;
-if(selected===i){btn.classList.add('selected');}
-btn.addEventListener('click',function(){
-if(judged){return;}
-selected=(selected===i)?-1:i;
-renderDD();
-});
-btn.addEventListener('dragstart',function(e){e.dataTransfer.setData('text/plain',String(i));});
-chipsWrap.appendChild(btn);
-});
-item.targets.forEach(function(target){
-var box=fmtEl('div','format-box');
-box.appendChild(fmtEl('h3',null,target));
-item.items.forEach(function(it,i){
-if(picked[i]!==target){return;}
-var btn=fmtEl('button','format-chip',it.text);
-btn.type='button';btn.disabled=judged;
-if(judged){btn.classList.add(picked[i]===it.answer?'correct':'wrong');}
-btn.addEventListener('click',function(e){
-e.stopPropagation();
-if(judged){return;}
-picked[i]='';selected=-1;
-recordFormat(item.id,picked,false,false);
-renderDD();
-});
-box.appendChild(btn);
-});
-box.addEventListener('click',function(){
-if(judged||selected<0){return;}
-picked[selected]=target;selected=-1;
-recordFormat(item.id,picked,false,false);
-renderDD();
-});
-box.addEventListener('dragover',function(e){e.preventDefault();});
-box.addEventListener('drop',function(e){
-e.preventDefault();
-var i=parseInt(e.dataTransfer.getData('text/plain'),10);
-if(!isNaN(i)&&!judged){picked[i]=target;selected=-1;recordFormat(item.id,picked,false,false);renderDD();}
-});
-targetsWrap.appendChild(box);
-});
-}
-chipsWrap.addEventListener('dragover',function(e){e.preventDefault();});
-chipsWrap.addEventListener('drop',function(e){
-e.preventDefault();
-var i=parseInt(e.dataTransfer.getData('text/plain'),10);
-if(!isNaN(i)&&picked[i]){picked[i]='';selected=-1;recordFormat(item.id,picked,false,false);renderDD();}
-});
-applyJudged=renderDD;
-renderDD();
-var ansList=fmtEl('ul');
-item.items.forEach(function(it){ansList.appendChild(fmtEl('li',null,it.text+' \u2014 '+it.answer));});
-answerEl.appendChild(fmtEl('p','format-label','Correct placements:'));
-answerEl.appendChild(ansList);
-checkBtn.addEventListener('click',function(){
-if(judged){return;}
-var correct=item.items.every(function(it,i){return picked[i]===it.answer;});
-finish(correct);
-});
-}
-d.appendChild(checkBtn);
-d.appendChild(feedbackEl);
-d.appendChild(answerEl);
-if(pointEl){d.appendChild(pointEl);}
-if(judged){lockAll();}
-return d;
-}
-fetch('formats.md').then(function(r){if(!r.ok){throw new Error('formats.md not found');}return r.text();}).then(function(text){
-var list=document.getElementById('formats-list');
-list.innerHTML='';
-var items=fmtParse(text);
-items.forEach(function(it){list.appendChild(fmtBuild(it));});
-updateFormatsProgress();
-}).catch(function(){
-var list=document.getElementById('formats-list');
-if(list){list.textContent='Could not load formats.md';}
-});
+
 })();
 </script>
 </body>
