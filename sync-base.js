@@ -214,16 +214,16 @@
       var merged = mergeStates(local, remote);
       var localComments = readLocalComments();
       var mergedComments = mergeComments(localComments, remoteComments);
-      var changedLocal = !sameState(merged, local) || !sameComments(mergedComments, localComments);
+      var mergedNoScroll = Object.assign({}, merged); delete mergedNoScroll.scrollY;
+    var localNoScroll = Object.assign({}, local); delete localNoScroll.scrollY;
+    var changedLocal = !sameState(mergedNoScroll, localNoScroll) || !sameComments(mergedComments, localComments);
       var changedRemote = !sameState(merged, remote) || !sameComments(mergedComments, remoteComments);
       if (changedLocal) {
         nativeSetItem(LOCAL_KEY, JSON.stringify(merged));
         nativeSetItem(COMMENTS_LOCAL_KEY, JSON.stringify(mergedComments));
         if (!reloadDone && localWrites === 0) {
           reloadDone = true;
-          location.reload();
-          return;
-        }
+      }
       }
       if (changedRemote) pushMerged(merged, mergedComments);
       else setStatus(syncedLabel());
