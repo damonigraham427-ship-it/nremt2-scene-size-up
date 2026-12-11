@@ -1,19 +1,23 @@
-/* Scene Size-up subtest engine. One test.html for every section/view:
+/* Scene Size-up 295 subtest engine. One test.html for every section/view:
    test.html?section=<slug>&view=test|missed|correct (the section map
-   below is the 26 sections from sections.json, 695 questions).
-   Answers: SAME key as the Scene mainline, original Q numbers, so
-   answered progress carries over both ways. Bullets: SAME comment key,
-   NEW additive entry keys 'subtest-<slug>-<view>:<Q>', fresh ts on every
-   save (Tier 1 epoch filter); old index:/missed:/correct: bullets are
-   neither read nor shown here, so they cannot resurface. */
+   below is the 11 sections from sections295.json, 295 questions).
+   Fresh start per RESET-SYNC-295.md: NO new localStorage keys. Answers
+   are questions["v295-<Q>"] inside the existing Scene state blob;
+   bullets are 'subtest295-<slug>-<view>:<Q>' inside the existing Scene
+   comment blob, fresh ts on every save, tombstone (text:'', fresh ts)
+   instead of delete when emptied. Old bare "<Q>" answers and old
+   index:/missed:/correct:/subtest- bullets are never read here and are
+   left untouched in storage. */
 var SubtestEngine = (function () {
   'use strict';
   var KEY = 'nremt2-state-v2-scene-size-up';
   var COMMENT_KEY = 'nremt2-comments-scene-size-up';
   var BEACON_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScYrlXlf78Ba9O72MuGe3WTfD0zzgCr5krczguU8C_8BpbS9g/formResponse';
   var BEACON_SUBJECT = 'Scene Size-up';
+  var ENTRY_PREFIX = 'v295-';
+  function stateKey(num) { return ENTRY_PREFIX + String(num); }
 
-  var SECTIONS = [{"slug":"scene-size-up-and-mechanism","name":"Scene Size-up and Mechanism of Injury","scope":"Size-up order and phases, patient count and hidden patients, resources, emergency moves, DCAP-BTLS, and significant mechanism of injury.","questions":[125,126,175,176,177,178,429,431,441,457,472,494,504,517,549,551,577,588,606,609,616,635,646,666,675,678]},{"slug":"violence-weapons-and-crowds","name":"Violence, Weapons, and Crowds","scope":"Staging for police, shooters and weapons, aggressive people and crowds, exit routes, and when to withdraw.","questions":[122,123,416,423,434,437,468,469,482,491,495,502,520,522,530,550,563,587,592,611,612,653,655,683,690,695]},{"slug":"roadway-and-electrical-hazards","name":"Roadway and Electrical Hazards","scope":"Traffic positioning and crash scenes, ice and railroads, downed lines and energized water or vehicles, and lightning.","questions":[124,186,187,188,189,414,432,451,459,473,476,479,496,507,529,534,545,546,556,558,570,578,582,602,607,608,630,649,659,667]},{"slug":"fire-collapse-water-and-access","name":"Fire, Collapse, Water, and Access Hazards","scope":"Structure fire and collapse, low-head dams and water rescue, unstable loads, animals, terrain, and difficult access.","questions":[49,50,51,127,421,424,430,453,461,462,464,467,493,501,505,506,508,514,515,521,525,553,567,572,596,622,629,633,682,688]},{"slug":"hazmat-identification-ppe-and-scenes","name":"Hazmat Identification, PPE, and Scenes","scope":"Placards and the nine classes, PPE levels A-D, hot/warm/cold zones, containers, and staging and resources at chemical scenes.","questions":[83,84,85,86,87,88,140,141,142,397,398,399,400,404,408,419,439,442,443,448,452,490,492,513,531,533,547,580,586,589,619,627,636,644,656,662,681,687,694]},{"slug":"carbon-monoxide-and-flammable-gas","name":"Carbon Monoxide and Flammable Gas","scope":"CO binding and false pulse-oximeter readings, generators and smoke, and natural-gas, propane, and fuel-leak scenes.","questions":[26,68,69,70,77,114,115,119,401,420,450,455,483,541,564,614,623,632,654,670,691,692]},{"slug":"chemical-asphyxiants-h2s-and-cyanide","name":"Chemical Asphyxiants: H2S and Cyanide","scope":"Hydrogen sulfide and hydrogen cyanide mechanisms, odor traps, chemical suicide and fire gases, simple asphyxiants, and Cyanokit.","questions":[19,20,21,22,23,24,25,27,28,71,72,73,74,75,76,78,79,336,337,338,341,353,406,436]},{"slug":"nerve-agents-and-antidotes","name":"Nerve Agents and Antidotes","scope":"Acetylcholinesterase and cholinergic signs, sarin/tabun/VX, aging, atropine, pralidoxime, DuoDote and Mark 1.","questions":[99,100,101,102,103,104,105,160,161,170,327,328,329,340,343,344,345,346,347,348,349,350,351,352,354,466,648]},{"slug":"other-wmd-agents-and-radiation","name":"Other WMD Agents and Radiation","scope":"Pulmonary/choking and vesicant agents, biological and radiological timing, and alpha, beta, gamma, and X-ray radiation.","questions":[106,162,163,164,165,166,167,168,169,171,172,330,331,332,333,334,335,339,342,413,532,543,579,645,660]},{"slug":"fever-droplets-and-airborne-infection","name":"Fever, Droplets, and Airborne Infection","scope":"Fever physiology, droplet versus airborne spread, masks and N95 use, outbreaks, TB, measles, and chickenpox.","questions":[29,30,31,32,33,34,35,36,80,81,82,409,415,440,463,560,569,571,574,594,631,638,669,684]},{"slug":"standard-precautions-and-ppe-sequence","name":"Standard Precautions and PPE Sequence","scope":"Gloves and splash protection, hand hygiene, donning and doffing order, and contaminated waste.","questions":[190,191,192,193,359,360,361,362,435,447,449,485,511,516,557,617,637,643,652,686,689]},{"slug":"hepatitis-and-bloodborne-exposure","name":"Hepatitis and Bloodborne Exposure","scope":"Hepatitis A-E routes and liver injury, vaccines, jaundice, needlesticks, and blood exposure.","questions":[227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,528,598,600]},{"slug":"start-triage-method","name":"START Triage Method","scope":"Walking patients first, the RPM sequence, one airway attempt for apneic adults, Black tags, and category order.","questions":[52,53,54,143,144,173,174,179,184,185,323,326,426,427,470,484,535,540,548,554,593,640]},{"slug":"triage-tags-and-transport-priority","name":"Triage Tags and Transport Priority","scope":"Applying breathing, perfusion, and mental-status checks to patients, plus Red/Yellow choices and who transports first.","questions":[47,121,180,181,182,183,321,322,324,325,410,417,418,486,488,489,497,518,552,555,566,573,583,585,625,634,639,668,671]},{"slug":"salt-jumpstart-and-threat","name":"SALT, JumpSTART, and THREAT","scope":"SALT global sorting and brief lifesaving interventions, pediatric JumpSTART and rescue breaths, and the THREAT sequence.","questions":[48,89,90,278,279,280,281,282,283,284,285,286,287,288,289,290,291,292,355,356,357,358,412,460,510,597,610,650,657]},{"slug":"mci-command-and-resources","name":"MCI Command and Resources","scope":"Declaring an MCI, incident command and triage-officer roles, early reports, patient counts at scale, and requesting resources.","questions":[107,407,411,438,444,445,454,471,475,480,498,503,524,526,544,581,584,595,626,651,673,680]},{"slug":"vital-signs-stability-and-reassessment","name":"Vital Signs, Stability, and Reassessment","scope":"Cardiac output and pressure basics, breathing control, stable versus unstable patients, trends, intervals, and handoff.","questions":[45,46,145,146,147,148,149,150,151,152,157,158,159,318,319,320,538,542,559,561,575,642]},{"slug":"pulse-and-blood-pressure-measurement","name":"Pulse and Blood Pressure Measurement","scope":"Irregular pulse and atrial fibrillation counts, pulse deficit, Korotkoff sounds, and manual and palpated blood pressure.","questions":[206,207,208,209,210,211,212,213,214,215,216,266,267,268,269,270,271,272,273,274,275,276,277,591,603]},{"slug":"pulse-oximetry-and-oxygenation","name":"Pulse Oximetry and Oxygenation","scope":"How the oximeter reads hemoglobin, perfusion and nail-polish failures, alternate sites, cyanosis, and oxygen choices.","questions":[116,117,118,120,153,154,155,156,293,294,295,296,297,298,299,300,301,302,303,304,305,402,487,527,613,620,621,664]},{"slug":"history-and-medical-red-flags","name":"History and Medical Red Flags","scope":"OPQRST and SAMPLE, stroke scale and onset, overdose clues, and small medical/environmental clusters: snakebite, altitude, heat, and cold.","questions":[113,194,195,196,197,198,202,203,204,205,422,433,446,456,458,477,478,512,519,562,568,576,624,658,661,672,679,685]},{"slug":"12-lead-ecg-and-chest-pain","name":"12-Lead ECG and Chest Pain","scope":"Conduction and lead landmarks, electrode contact and artifact, EMT scope in acquiring/transmitting, angina, and cardiac compromise.","questions":[108,109,110,111,112,128,129,130,131,132,133,134,135,136,137,138,139,199,200,201,425,474,499,500,523,565,604,618,647]},{"slug":"shock-and-perfusion","name":"Shock and Perfusion","scope":"Compensation and decompensation, hidden bleeding, lactate and breathing response, skin signs, and worsening vital-sign trends.","questions":[37,38,39,40,41,42,43,44,55,66,217,218,219,220,221,222,223,224,225,226,405,481,536,537,590,599,628]},{"slug":"life-threatening-trauma-injuries","name":"Life-Threatening Trauma Injuries","scope":"Head injury and intracranial pressure, tension pneumothorax, tamponade and JVD, spinal/neurogenic shock, chest findings, and critical burns.","questions":[56,57,58,59,60,61,62,63,64,65,67,91,92,93,94,95,96,97,98,428,465,641,665,676]},{"slug":"heart-failure-and-copd","name":"Heart Failure and COPD","scope":"Pulmonary edema, crackles and JVD in heart failure, bronchitis and emphysema, CO2 retention, and the 88-92% oxygen target.","questions":[306,307,308,309,310,311,312,313,314,315,316,317,363,364,365,366,367,368,369,370,371,372,373,374,375,376,509,615,663]},{"slug":"hypoglycemia","name":"Hypoglycemia","scope":"Counterregulatory hormones and brain fuel failure, adrenergic signs, insulin-food mismatch, oral glucose, and the swallow/airway gate.","questions":[1,2,3,4,5,6,7,8,9,10,11,18,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,403,539,601,605,693]},{"slug":"diabetes-dka-and-glucose-meter","name":"Diabetes, DKA, and the Glucose Meter","scope":"Type 1 diabetes, fingerstick technique, osmotic diuresis, ketones and fruity breath, Kussmaul breathing, and DKA transport.","questions":[12,13,14,15,16,17,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,674,677]}];
+  var SECTIONS = [{"slug":"scene-size-up-count-and-mechanism","name":"Scene Size-up, Patient Count, and Mechanism of Injury","scope":"The size-up sequence itself: safety and staging judgment, standard precautions, nature of illness/mechanism, counting visible and hidden patients, requesting resources, emergency moves, DCAP-BTLS, and significant-MOI destination decisions.","questions":[29,41,54,57,72,94,104,115,117,126,149,151,167,177,188,195,206,209,216,226,235,246,251,266,275,278]},{"slug":"violence-weapons-and-crowds","name":"Violence, Weapons, Crowds, and Difficult People","scope":"Staging for police, shooters, knives and other weapons, escalating aggression, agitated or blocking crowds and family, exit routes, withdrawal, and approaching a delusional patient.","questions":[16,23,31,34,37,68,69,82,91,95,102,120,122,130,150,163,187,192,211,212,224,253,255,283,290,295]},{"slug":"roadway-electrical-and-lightning","name":"Roadway, Electrical, and Lightning Hazards","scope":"Ambulance positioning and traffic protection, icy roads and railroads, vehicle access glass, downed lines, energized vehicles, water and fences, step potential, and lightning.","questions":[32,51,59,61,73,76,79,96,107,129,134,145,146,156,158,170,178,182,202,207,208,230,249,259,267]},{"slug":"fire-collapse-water-and-access","name":"Fire, Collapse, Water, Animals, and Difficult Access","scope":"Structure fire and collapse zones, unstable loads and machinery, low-head dams and water rescue, animals, terrain, ice underfoot, cliffs, locked gates, and specialized rescue access.","questions":[14,21,24,30,53,62,64,67,93,101,105,106,108,114,121,125,153,172,196,222,229,233,282,288]},{"slug":"hazmat-and-flammable-materials","name":"Hazmat Identification, Zones, and Flammable Materials","scope":"Placards and the nine DOT classes, containers, hot/warm/cold zones, PPE levels, upwind/uphill staging, ERG distances, unknown spills, and gasoline, propane, and natural-gas leaks.","questions":[4,19,43,48,52,55,90,113,131,133,141,164,180,189,214,219,223,236,254,256,262,281,287,294]},{"slug":"toxic-atmospheres-wmd-and-radiation","name":"Toxic Atmospheres, WMD Agents, and Radiation","scope":"Carbon monoxide and false pulse-oximeter readings, smoke inhalation, ammonia, chlorine, sewer and clandestine-lab fumes, chemical suicide, exposure clusters, nerve and other WMD agents, antidote kits, and alpha, beta, gamma, and X-ray radiation.","questions":[1,6,8,13,20,36,39,42,50,66,83,92,132,143,147,179,186,227,232,244,245,248,260,270,291,292]},{"slug":"infection-control-and-ppe","name":"Infection Control and PPE","scope":"Standard, droplet, and airborne precautions; masks, N95/HEPA, eye protection and gowns; TB, measles, chickenpox, COVID-19 and outbreak clusters; hand hygiene, donning/doffing, hepatitis and bloodborne exposure, needlesticks, and biohazard waste.","questions":[9,15,35,40,47,49,63,85,111,116,128,157,160,169,171,174,194,198,200,217,231,237,238,243,252,269,284,286,289]},{"slug":"mci-command-and-transport-priority","name":"MCI Command, Resources, and Transport Priority","scope":"Declaring an MCI, first-unit command and radio reports, ICS and EMS branch roles, THREAT, requesting and scaling resources, secondary triage when transport is scarce, and which patient transports first or is lowest priority.","questions":[7,10,11,17,38,44,45,60,75,80,89,97,98,103,124,152,155,166,173,181,184,225,271,273,280]},{"slug":"triage-methods-and-categories","name":"Triage Methods and Categories: START, SALT, and JumpSTART","scope":"START walking patients, breathing-perfusion-mental status, one airway attempt and Black tags, Red/Yellow category application, triage-officer discipline, SALT global sorting and brief lifesaving interventions, and JumpSTART rescue breaths for children.","questions":[12,18,26,27,70,71,84,86,88,110,118,135,140,144,148,154,183,185,193,197,210,234,239,240,250,257,268]},{"slug":"assessment-vital-signs-and-monitoring","name":"Assessment, Vital Signs, and Monitoring","scope":"SAMPLE and OPQRST, scene clues, stroke scale and onset history, pulse and manual blood-pressure measurement, pediatric vital-sign ranges, pulse oximetry and oxygen decisions, 12-lead ECG acquisition and artifact, reassessment intervals, trends, and handoff.","questions":[2,22,25,33,46,58,74,87,112,119,123,127,138,142,159,161,162,165,168,175,191,203,204,213,215,218,220,221,242,247,264]},{"slug":"medical-and-trauma-red-flags","name":"Medical and Trauma Red Flags","scope":"Shock and perfusion trends, life-threatening chest and trauma findings, critical burns, stroke and opioid overdose, angina and cardiac compromise, COPD oxygen targets, hypoglycemia, DKA and the glucose meter, and snakebite, altitude, heat, and cold emergencies.","questions":[3,5,28,56,65,77,78,81,99,100,109,136,137,139,176,190,199,201,205,228,241,258,261,263,265,272,274,276,277,279,285,293]}];
 
   /* ---- pure logic (unit-tested in Node with fixture entries only) ---- */
   function classify(saved) {
@@ -26,7 +30,7 @@ var SubtestEngine = (function () {
   }
   function counts(nums, questionsState) {
     var out = { total: nums.length, unanswered: 0, missed: 0, correct: 0 };
-    nums.forEach(function (n) { out[classify(questionsState[String(n)])]++; });
+    nums.forEach(function (n) { out[classify(questionsState[stateKey(n)])]++; });
     return out;
   }
   /* Merge rule matching the existing Scene pages: a judged entry beats
@@ -72,7 +76,7 @@ var SubtestEngine = (function () {
   /* One colon only: Tier 1 splits a comment key at the FIRST colon into
      page + qnum, so the page part carries the section and the qnum part
      stays the plain original question number. */
-  function commentPage(slug, view) { return 'subtest-' + slug + '-' + view; }
+  function commentPage(slug, view) { return 'subtest295-' + slug + '-' + view; }
   function commentEntryKey(slug, view, num) { return commentPage(slug, view) + ':' + num; }
   function makeCommentEntry(slug, view, num, text, now) {
     return { text: text, ts: now, section: slug, qnum: Number(num), view: view };
@@ -85,7 +89,7 @@ var SubtestEngine = (function () {
 
   /* URL routing. The public view name is 'test'; the internal view stays
      'index', so bullet entry keys keep their original shape
-     ('subtest-<slug>-index:<Q>') and Tier 1 reads them unchanged. */
+     ('subtest295-<slug>-index:<Q>') and Tier 1 reads them unchanged. */
   function sectionUrl(slug, viewParam) {
     return 'test.html?section=' + encodeURIComponent(slug) +
       '&view=' + encodeURIComponent(viewParam);
@@ -104,7 +108,7 @@ var SubtestEngine = (function () {
     return { section: section, view: views[viewParam], viewParam: viewParam };
   }
 
-  var api = { KEY: KEY, COMMENT_KEY: COMMENT_KEY, SECTIONS: SECTIONS,
+  var api = { KEY: KEY, COMMENT_KEY: COMMENT_KEY, SECTIONS: SECTIONS, stateKey: stateKey,
     sectionUrl: sectionUrl, resolveRoute: resolveRoute, classify: classify,
     viewShows: viewShows, counts: counts, betterQuestion: betterQuestion,
     mergeQuestions: mergeQuestions, judgePicked: judgePicked,
@@ -138,8 +142,8 @@ var SubtestEngine = (function () {
     try { localStorage.setItem(KEY, JSON.stringify(merged)); } catch (e) {}
   }
   function record(num, picked, judged, correct) {
-    state.questions[String(num)] =
-      { picked: picked.slice(), judged: !!judged, correct: !!correct };
+    state.questions[stateKey(num)] =
+      { picked: picked.slice(), judged: !!judged, correct: !!correct, ts: Date.now() };
     save(); updateCount();
   }
   function countText(c) {
@@ -163,7 +167,7 @@ var SubtestEngine = (function () {
     var all = readComments();
     var k = commentEntryKey(section.slug, view, num);
     if (text && text.trim()) all[k] = makeCommentEntry(section.slug, view, num, text, Date.now());
-    else delete all[k];
+    else all[k] = makeCommentEntry(section.slug, view, num, '', Date.now()); /* tombstone */
     try { localStorage.setItem(COMMENT_KEY, JSON.stringify(all)); } catch (e) {}
   }
   function beaconComment(num, text, card, action) {
@@ -261,7 +265,7 @@ var SubtestEngine = (function () {
      correct = locked with the teaching Point shown. No hint field exists
      in the source; the Point is the teaching text, as on the live pages. */
   function buildCard(q) {
-    var saved = state.questions[String(q.num)] || null;
+    var saved = state.questions[stateKey(q.num)] || null;
     var locked = view === 'correct';
     var judged = locked;
     var picked = (view === 'missed' || !saved || !saved.picked) ? [] : saved.picked.slice();
@@ -450,6 +454,12 @@ var SubtestEngine = (function () {
   function boot() {
     if (config.page === 'index') { /* Scene index */
       var host = document.getElementById('sections');
+      var totalEl = document.getElementById('count');
+      if (totalEl) {
+        var allNums = [];
+        SECTIONS.forEach(function (s) { allNums = allNums.concat(s.questions); });
+        totalEl.textContent = countText(counts(allNums, state.questions));
+      }
       SECTIONS.forEach(function (s) {
         var row = el('section', 'section-row');
         row.appendChild(el('h2', null, s.name));
@@ -494,7 +504,7 @@ var SubtestEngine = (function () {
     var shown = 0;
     section.questions.forEach(function (n) {
       var q = (window.SCENE_QUESTIONS || {})[String(n)];
-      if (q && viewShows(view, state.questions[String(n)])) {
+      if (q && viewShows(view, state.questions[stateKey(n)])) {
         wrap.appendChild(buildCard(q)); shown++;
       }
     });
